@@ -10,6 +10,7 @@ export type TranscriptEntry = {
 
 const API_URL = import.meta.env.VITE_API_URL
 const REALTIME_CALLS_URL = 'https://api.openai.com/v1/realtime/calls'
+const MAX_SESSION_SECONDS = 300
 
 type RealtimeEvent = {
   type: string
@@ -24,6 +25,7 @@ export function useVoiceAgent() {
   const [status, setStatus] = useState<VoiceStatus>('idle')
   const [error, setError] = useState<string | null>(null)
   const [transcript, setTranscript] = useState<TranscriptEntry[]>([])
+  const [remainingSeconds, setRemainingSeconds] = useState<number>(MAX_SESSION_SECONDS)
 
   const pcRef = useRef<RTCPeerConnection | null>(null)
   const dcRef = useRef<RTCDataChannel | null>(null)
@@ -32,6 +34,7 @@ export function useVoiceAgent() {
   const responseActiveRef = useRef(false)
   const pendingToolsRef = useRef(0)
   const wantsResponseRef = useRef(false)
+  const timerRef = useRef<number | undefined>(undefined)
 
   const addEntry = useCallback(
     (role: TranscriptEntry['role'], text: string) => {
@@ -141,6 +144,8 @@ export function useVoiceAgent() {
   )
 
   const stop = useCallback(() => {
+    window.clearInterval(timerRef.current)
+    timerRef.current = undefined
     dcRef.current?.close()
     pcRef.current?.close()
     streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -152,6 +157,7 @@ export function useVoiceAgent() {
     responseActiveRef.current = false
     pendingToolsRef.current = 0
     wantsResponseRef.current = false
+    setRemainingSeconds(MAX_SESSION_SECONDS)
     setStatus('idle')
   }, [])
 
@@ -186,6 +192,18 @@ export function useVoiceAgent() {
       dcRef.current = dc
       dc.onopen = () => {
         setStatus('live')
+        setRemainingSeconds(MAX_SESSION_SECONDS)
+        window.clearInterval(timerRef.current)
+        timerRef.current = window.setInterval(() => {
+          setRemainingSeconds((prev) => {
+            if (prev <= 1) {
+              stop()
+              setError('Session reached the 5-minute limit. Click Start Voice to continue.')
+              return MAX_SESSION_SECONDS
+            }
+            return prev - 1
+          })
+        }, 1000)
         requestResponse()
       }
       dc.onmessage = (event) => handleEvent(event.data)
@@ -233,5 +251,5 @@ export function useVoiceAgent() {
     [addEntry, requestResponse, sendEvent, status],
   )
 
-  return { status, error, transcript, start, stop, sendText }
+  return { status, error, transcript, remainingSeconds, start, stop, sendText }
 }

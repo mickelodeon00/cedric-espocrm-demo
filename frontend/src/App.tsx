@@ -50,6 +50,7 @@ export default function App() {
     status: voiceStatus,
     error: voiceError,
     transcript,
+    remainingSeconds,
     start: startVoice,
     stop: stopVoice,
     // sendText,
@@ -239,17 +240,25 @@ export default function App() {
             <span className="text-sm font-semibold tracking-tight">
               Voice Agent
             </span>
-            <Badge
-              variant={
-                voiceStatus === 'live'
-                  ? 'default'
-                  : voiceStatus === 'error'
-                    ? 'destructive'
-                    : 'secondary'
-              }
-            >
-              {VOICE_STATUS_LABEL[voiceStatus]}
-            </Badge>
+            <div className="flex items-center gap-2">
+              {voiceStatus === 'live' && (
+                <span className="text-xs font-mono text-muted-foreground tabular-nums">
+                  {Math.floor(remainingSeconds / 60)}:
+                  {String(remainingSeconds % 60).padStart(2, '0')}
+                </span>
+              )}
+              <Badge
+                variant={
+                  voiceStatus === 'live'
+                    ? 'default'
+                    : voiceStatus === 'error'
+                      ? 'destructive'
+                      : 'secondary'
+                }
+              >
+                {VOICE_STATUS_LABEL[voiceStatus]}
+              </Badge>
+            </div>
           </header>
           <Separator />
 
@@ -294,6 +303,9 @@ export default function App() {
             >
               {isVoiceActive ? 'End Voice' : 'Start Voice'}
             </Button>
+            <p className="text-center text-[11px] text-muted-foreground">
+              Sessions auto-end after 5 minutes.
+            </p>
             {/*
             <form onSubmit={handleSubmit} className="flex gap-2">
               <Input
@@ -340,7 +352,7 @@ export default function App() {
               {browserStatus === 'live' ? 'Start Demo' : 'Connecting to CRM...'}
             </Button>
             <p className="text-xs text-muted-foreground">
-              Microphone access is required for live voice.
+              Microphone access is required. Sessions are capped at 5 minutes.
             </p>
           </div>
         </div>
